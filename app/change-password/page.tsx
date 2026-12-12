@@ -8,6 +8,6 @@ export const dynamic = 'force-dynamic'
 export default async function Page() {
   const { user, disabled, mustChangePassword } = await identity()
   if (!user) redirect(disabled ? '/?reason=disabled' : '/?reason=session')
-  if (!mustChangePassword || user.role !== 'association_member') redirect(routeForRole(user.role))
+  if (!mustChangePassword || !user.memberId) redirect(routeForRole(user.role))
   return <ChangePasswordPage name={user.name}/>
 }

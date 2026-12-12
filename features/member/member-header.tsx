@@ -6,6 +6,7 @@ import { useActionState, useEffect, useRef, useState } from 'react'
 import { LayoutDashboard, LogOut, Ticket, TicketCheck, UserRound, Users } from 'lucide-react'
 import { ThemeToggle } from '@/components/event/theme-toggle'
 import { WorkspaceDialog, dialogCancel, dialogFooter, dialogForm, dialogSubmit } from '@/components/shared/workspace-dialog'
+import { useEvent } from '@/providers/event-provider'
 import { logout } from '@/services/supabase/auth-actions'
 
 const destinations = [
@@ -104,6 +105,7 @@ function MemberLogout() {
 }
 
 export function MemberHeader() {
+  const { currentUser } = useEvent()
   return <header className="sticky top-0 z-20 min-w-0 border-b border-border bg-background shadow-sm">
     <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-1.5 sm:px-4 lg:py-3">
       <Link href="/member" className="flex min-w-0 items-center gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-ring sm:gap-3">
@@ -115,6 +117,7 @@ export function MemberHeader() {
         <MemberLogout/>
       </div>
     </div>
+    {currentUser.role === 'administrator' && <Link href="/dashboard" className="block py-2 text-center text-sm font-semibold hover:underline">Admin Dashboard</Link>}
     <MemberNavigation/>
   </header>
 }

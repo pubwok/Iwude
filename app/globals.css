@@ -92,7 +92,7 @@
 
 @layer components {
   .records-table th { @apply whitespace-nowrap bg-muted/60 px-3 py-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground; }
-  .records-table td { @apply border-t border-border px-3 py-2 align-middle; }
+  .records-table td { overflow-wrap: anywhere; @apply border-t border-border px-3 py-2 align-middle; }
   .records-table .row-actions-cell { @apply w-16 min-w-16 max-w-16 px-2 text-right; }
   .records-table .numeric-cell { @apply text-right tabular-nums; }
 }

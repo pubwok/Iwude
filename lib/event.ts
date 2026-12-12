@@ -1,3 +1,4 @@
+import { titledName } from './titles.mjs'
 import type { EventState, UserRole } from '@/types/domain'
 
 export const invitationName = (state: EventState, invitationId: string) => {
@@ -5,11 +6,13 @@ export const invitationName = (state: EventState, invitationId: string) => {
   if (!invitation) return 'Unknown'
   if (invitation.type === 'member') {
     const member = state.members.find((item) => item.id === invitation.memberId)
-    return member ? [member.title, member.firstName, member.lastName].filter(Boolean).join(' ') : 'Unknown member'
+    return member ? memberName(member) : 'Unknown member'
   }
-  return state.guests.find((item) => item.id === invitation.guestId)?.fullName ?? 'Unknown guest'
+  const guest = state.guests.find((item) => item.id === invitation.guestId)
+  return guest ? guestName(guest) : 'Unknown guest'
 }
-export const memberName = (member: EventState['members'][number]) => [member.title, member.firstName, member.lastName].filter(Boolean).join(' ')
+export const guestName = (guest: EventState['guests'][number]) => titledName(guest.title, guest.fullName)
+export const memberName = (member: EventState['members'][number]) => titledName(member.title, [member.firstName, member.lastName].join(' '))
 export const activeCheckIns = (state: EventState) => state.checkIns.filter((checkIn) => !checkIn.reversedAt)
 export const routeForRole = (role: UserRole) => role === 'administrator' ? '/dashboard' : role === 'registration_officer' ? '/dashboard/members' : role === 'association_member' ? '/member' : '/check-in'
 export type StaffRole = Exclude<UserRole, 'association_member'>

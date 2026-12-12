@@ -129,7 +129,7 @@ export async function changeInitialPassword(_: AuthFeedback, form: FormData): Pr
   let destination = '/?reason=reset'
   try {
     const { db, user, mustChangePassword, credentialVersion } = await identity(true)
-    if (user?.role !== 'association_member' || !mustChangePassword || !credentialVersion) {
+    if (!user?.memberId || !mustChangePassword || !credentialVersion) {
       return { error: 'Sign in again to verify your password-change session.' }
     }
     const result = await completeMemberPassword(db, user.id, credentialVersion, password.data)
@@ -137,7 +137,7 @@ export async function changeInitialPassword(_: AuthFeedback, form: FormData): Pr
     // Auth Admin revokes preceding sessions. Sign in with the replacement to
     // obtain a new session that passes the database cutover check.
     const signedIn = await db.auth.signInWithPassword({ email: user.email, password: password.data }).catch(() => null)
-    if (signedIn && !signedIn.error) destination = '/member'
+    if (signedIn && !signedIn.error) destination = routeForRole(user.role)
   } catch {
     return { error: 'Unable to confirm the password change. Try signing in again.' }
   }

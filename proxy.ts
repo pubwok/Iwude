@@ -38,7 +38,10 @@ export async function proxy(request: NextRequest) {
       if (access === 'session_expired') return redirectTo('/?reason=session')
       if (!access) return redirectTo('/?reason=disabled')
       const { data: role, error } = await supabase.rpc('actor_role')
-      if (!error && role && !allowed.includes(role)) return redirectTo(routeForRole(role))
+      if (!error && role && !allowed.includes(role)) {
+        const linked = role === 'administrator' && allowed.includes('association_member') && (await supabase.rpc('actor_member')).data
+        if (!linked) return redirectTo(routeForRole(role))
+      }
     }
   }
   response.headers.set('Cache-Control', 'private, no-store')

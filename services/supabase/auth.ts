@@ -23,6 +23,7 @@ export async function requireUser(roles: UserRole[], writable = false) {
   const session = await identity(writable)
   if (!session.user) redirect(session.disabled ? '/?reason=disabled' : '/?reason=session')
   if (session.mustChangePassword) redirect('/change-password')
-  if (!roles.includes(session.user.role)) redirect(routeForRole(session.user.role))
+  const linkedAdmin = roles.includes('association_member') && session.user.role === 'administrator' && session.user.memberId
+  if (!linkedAdmin && !roles.includes(session.user.role)) redirect(routeForRole(session.user.role))
   return { db: session.db, user: session.user }
 }

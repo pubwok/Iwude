@@ -8,7 +8,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "node tests/invitations.test.mjs && node tests/local-supabase.test.mjs && node tests/node-realtime.test.mjs && node tests/bootstrap-admin.test.mjs && node tests/member-access.test.mjs",
+    "test": "node tests/invitations.test.mjs && node tests/titles.test.mjs && node tests/local-supabase.test.mjs && node tests/node-realtime.test.mjs && node tests/bootstrap-admin.test.mjs && node tests/member-access.test.mjs",
     "bootstrap:admin": "node --env-file=.env.local scripts/bootstrap-admin.mjs"
   },
   "dependencies": {

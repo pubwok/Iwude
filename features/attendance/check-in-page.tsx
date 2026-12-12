@@ -171,7 +171,7 @@ export function CheckInPage() {
           <div className="flex-1"><h2 className={`text-sm font-semibold ${invalid || invitation?.status === 'revoked' ? 'text-destructive' : ''}`}>{status}</h2>
             {invitation && <dl className="mt-4 grid grid-cols-2 gap-3 rounded-md border border-border p-3 sm:grid-cols-3">
               {[['Name', invitation.full_name], ['Reference', invitation.reference], ['Type', invitation.invitation_type], ['Invitation status', invitation.status], ['Admission', invitation.status === 'active' ? 'Permitted' : 'Unavailable']].map(([key, value]) =>
-                <div key={key}><dt className="text-[9px] uppercase text-muted-foreground">{key}</dt><dd className="mt-1 break-all text-xs font-medium">{value}</dd></div>)}
+                <div key={key}><dt className="text-[9px] uppercase text-muted-foreground">{key}</dt><dd className="mt-1 [overflow-wrap:anywhere] text-xs font-medium">{value}</dd></div>)}
             </dl>}
             {invitation?.checked_in_at && <p className="mt-3 text-xs text-muted-foreground">Previous entry {new Date(invitation.checked_in_at).toLocaleString()}</p>}
             {invitation?.status === 'active' && <button disabled={pending} onClick={confirm} className="mt-4 inline-flex h-9 items-center gap-2 rounded-md bg-primary px-4 text-xs font-semibold text-primary-foreground disabled:opacity-50"><Check size={14}/>{pending ? 'Recording…' : 'Confirm check-in'}</button>}
@@ -183,7 +183,7 @@ export function CheckInPage() {
         <header className="border-b border-border px-4 py-3"><h2 className="text-sm font-semibold">Recent check-ins</h2></header>
         {state.recentAdmissions?.length ? state.recentAdmissions.map((entry) =>
           <div key={entry.reference} className="flex justify-between gap-3 border-b border-border px-4 py-3 last:border-0">
-            <div><p className="text-sm font-medium">{entry.full_name}</p><p className="break-all font-mono text-[10px] text-muted-foreground">{entry.reference}</p></div>
+            <div><p className="text-sm font-medium [overflow-wrap:anywhere]">{entry.full_name}</p><p className="break-all font-mono text-[10px] text-muted-foreground">{entry.reference}</p></div>
             <div className="text-right text-xs"><p>{new Date(entry.checked_in_at).toLocaleTimeString()}</p><p className="text-muted-foreground">{entry.verifier}</p></div>
           </div>
         ) : <p className="p-4 text-xs text-muted-foreground">No check-ins recorded.</p>}

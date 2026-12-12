@@ -1,6 +1,7 @@
 'use server'
 
 import { randomBytes, randomUUID } from 'node:crypto'
+import { titleSchema as title } from '@/lib/titles.mjs'
 import { z } from 'zod'
 import { passwordPolicyError } from '@/lib/password-policy.mjs'
 import { unstable_noStore as noStore } from 'next/cache'
@@ -15,7 +16,7 @@ import { anonymousClient } from './server'
 const id = z.uuid()
 const email = z.string().trim().toLowerCase().email().max(254)
 const optionalEmail = z.union([email, z.literal('')]).optional()
-const title = z.string().trim().max(40)
+
 const member = z.object({
   reference: z.string().trim().max(24), title,
   firstName: z.string().trim().min(2).max(60), lastName: z.string().trim().min(2).max(60),
@@ -34,6 +35,7 @@ const schemas = {
   resetMemberCredentials: z.object({ id }),
   shareMemberAccessCard: z.object({ id }),
   createStaff: z.object({ name: z.string().trim().min(2).max(80), email, role: staffRole }),
+  setMemberAdmin: z.object({ id, admin: z.boolean() }),
   deleteMember: z.object({ id }),
   setAccess: z.object({ id, member: z.boolean(), active: z.boolean() }),
   setRole: z.object({ id, role: staffRole }),
@@ -46,7 +48,7 @@ export type MemberAccessOperation = 'createMember' | 'provisionMemberAccess' | '
 function friendlyDatabaseError(error: { code?: string; message?: string }) {
   if (error.code === '42501') return 'Your account cannot perform this operation.'
   if (error.code === '23505') return 'A record with those details already exists.'
-  const allowed = ['No invitation slots remain', 'Allocation below used slots', 'Allocation exceeds the event limit', 'Invalid event settings', 'Only active invitations can be revoked', 'Invitation invalid or already used', 'Already reversed', 'Inactive or missing member', 'You cannot disable or demote your own account', 'Account not found', 'Member not found']
+  const allowed = ['Cannot remove the last active administrator', 'Member access changed. Refresh and try again.', 'Remove administrator privileges before deletion', 'No invitation slots remain', 'Allocation below used slots', 'Allocation exceeds the event limit', 'Invalid event settings', 'Only active invitations can be revoked', 'Invitation invalid or already used', 'Already reversed', 'Inactive or missing member', 'You cannot disable or demote your own account', 'Account not found', 'Member not found']
   return error.message && allowed.includes(error.message) ? error.message : 'The operation could not be saved. Please try again.'
 }
 
@@ -56,6 +58,7 @@ export async function mutate(operation: Operation, input: unknown): Promise<{ er
     if (!user) return { error: 'Your portal session has ended. Sign in again.' }
     if (mustChangePassword) return { error: 'Change your temporary password before using the portal.' }
     if (!Object.hasOwn(schemas, operation)) return { error: 'Unknown operation.' }
+    if (user.role === 'verification_officer' && operation !== 'confirmCheckIn') return { error: 'Your account cannot perform this operation.' }
     const call = async (name: string, args: Record<string, unknown>) => {
       const { data, error } = await db.rpc(name, args)
       return error ? { error: friendlyDatabaseError(error) } : { id: typeof data === 'string' ? data : undefined }
@@ -170,6 +173,11 @@ export async function mutate(operation: Operation, input: unknown): Promise<{ er
       case 'cancelInvitation': return call('cancel_invitation', { p_id: schemas.cancelInvitation.parse(input).id })
       case 'confirmCheckIn': return call('confirm_check_in', { p_id: schemas.confirmCheckIn.parse(input).id })
       case 'reverseCheckIn': return call('reverse_check_in', { p_id: schemas.reverseCheckIn.parse(input).id })
+      case 'setMemberAdmin': {
+        if (user.role !== 'administrator') return { error: 'Only administrators can change member privileges.' }
+        const v = schemas.setMemberAdmin.parse(input)
+        return call('set_member_administrator', { p_member: v.id, p_admin: v.admin })
+      }
       case 'deleteMember': {
         if (user.role !== 'administrator') return { error: 'Only administrators can delete members.' }
         const v = schemas.deleteMember.parse(input)

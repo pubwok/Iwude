@@ -8,6 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useEvent } from '@/providers/event-provider'
 import { type StaffRole } from '@/lib/event'
 
+import Link from 'next/link'
 import { RowActions } from '@/components/shared/row-actions'
 import { RecordsTable, StatusBadge } from '@/components/shared/records-table'
 import { WorkspaceDialog, dialogCancel, dialogFooter, dialogForm, dialogSubmit } from '@/components/shared/workspace-dialog'
@@ -90,7 +91,7 @@ export function StaffAccounts() {
             <td className="max-w-52 break-all">{user.email}</td>
             <td>{staffRoles.find((role) => role.value === user.role)?.label}</td>
             <td><StatusBadge status={user.active ? 'active' : 'disabled'}/></td>
-            <td className="row-actions-cell"><RowActions name={user.name} groups={[
+            <td className="row-actions-cell">{user.memberId ? <Link className="text-xs underline" href={`/dashboard/members/${user.memberId}`}>Manage member</Link> : <RowActions name={user.name} groups={[
               { items: [
                 !ownAccount && { label: 'Change staff role', icon: ShieldCheck, disabled: pending, opensDialog: true, run: () => {
                   setNotice({ message: '', error: false })
@@ -104,7 +105,7 @@ export function StaffAccounts() {
                   showNotice('Staff access deactivated.')
                 } } }
                 : { label: 'Activate staff account', icon: UserCheck, disabled: pending, run: () => void changeAccess(user.id, true) })] },
-            ]}/></td>
+            ]}/>}</td>
           </tr>
         })}
       </RecordsTable>

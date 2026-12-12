@@ -135,6 +135,13 @@ test('local Supabase auth, scoped reads, provisioning, allocations and admission
       } },
     })
   }
+  const setAdmin = (actor, enabled) => actor.browser.rpc('set_member_administrator', { p_member: id, p_admin: enabled })
+  await failure(setAdmin(verifier, true))
+  await failure(setAdmin(registrar, true))
+  await success(setAdmin(admin, true))
+  assert.equal(await success(state(member)), 'password_change_required')
+  assert.equal(await success(member.browser.rpc('actor_role')), null)
+  assert.deepEqual(await success(accessCard(registrar.user.id, id)), [])
   const initialReceipt = await receipt(member)
   const memberPassword = 'Member!' + randomBytes(24).toString('base64url')
   await failure(updateCredential(member, 'complete', temporary, initialReceipt.credential_version))
@@ -142,6 +149,12 @@ test('local Supabase auth, scoped reads, provisioning, allocations and admission
   await failure(anon.auth.signInWithPassword({ email: member.email, password: temporary }))
   await signIn(member, memberPassword)
   assert.equal(await success(state(member)), 'ready')
+  assert.equal(await success(member.browser.rpc('actor_role')), 'administrator')
+  assert.equal(await success(member.browser.rpc('actor_member')), id)
+  await failure(setAdmin(member, false))
+  await success(setAdmin(admin, false))
+  assert.equal(await success(member.browser.rpc('actor_role')), 'association_member')
+  await failure(setAdmin(member, true))
   const activated = await success(accessCard(admin.user.id, id).single())
   assert.equal(activated.card_status, 'activated')
   assert.equal(activated.envelope, null)
@@ -205,6 +218,15 @@ test('local Supabase auth, scoped reads, provisioning, allocations and admission
   const accepted = competing.filter(({ error }) => !error)
   assert.equal(accepted.length, 1)
   const invitationId = accepted[0].data
+  const benefits = () => success(member.browser.from('invitations').select('id,token,reference,guest_id,status').eq('member_id', id).order('id'))
+  const beforePromotion = await benefits()
+  await success(setAdmin(admin, true))
+  assert.deepEqual(await benefits(), beforePromotion)
+  await success(setAdmin(admin, false))
+  assert.deepEqual(await benefits(), beforePromotion)
+  await failure(adjust(member.browser, 1))
+  await failure(adjust(verifier.browser, 1))
+  await failure(issue(verifier.browser, id, 'Officer guest'))
   await failure(issue(member.browser, id, 'Guest Three'))
   await failure(adjust(admin.browser, -1))
   assert.deepEqual(await success(other.browser.from('invitations').select('id').eq('id', invitationId)), [])
@@ -262,12 +284,23 @@ test('local Supabase auth, scoped reads, provisioning, allocations and admission
     const response = await fetch(new URL('/', appUrl), { redirect: 'manual', headers: { cookie: disabledMemberCookie } })
     assert.equal(new URL(response.headers.get('location'), appUrl).pathname, '/member')
   }
+  if (appUrl) {
+    const visit = (path) => fetch(new URL(path, appUrl), { redirect: 'manual', headers: { cookie: disabledMemberCookie } })
+    const destination = (response) => new URL(response.headers.get('location'), appUrl).pathname
+    assert.equal(destination(await visit('/dashboard')), '/member')
+    await success(setAdmin(admin, true))
+    assert.equal(destination(await visit('/')), '/dashboard')
+    assert.equal((await visit('/dashboard')).status, 200)
+    assert.equal((await visit('/member')).status, 200)
+    await success(setAdmin(admin, false))
+    assert.equal(destination(await visit('/dashboard')), '/member')
+  }
   await success(admin.browser.rpc('manage_account', { p_id: id, p_member: true, p_active: false, p_role: null }))
   assert.equal(await success(member.browser.rpc('actor_role')), null)
   assert.deepEqual(await success(member.browser.from('members').select('id').eq('id', id)), [])
   await failure(issue(member.browser, id, 'Disabled account'))
   const audit = await success(admin.browser.from('audit_logs').select('action').in('target_id', [id, invitationId, used.id]))
-  for (const action of ['member_registered','allocation_adjusted','guest_issued','checked_in','check_in_reversed','invitation_revoked','account_disabled']) {
+  for (const action of ['member_promoted','member_admin_removed','member_registered','allocation_adjusted','guest_issued','checked_in','check_in_reversed','invitation_revoked','account_disabled']) {
     if (action !== 'allocation_adjusted' || original.allocation !== 1) assert.ok(audit.some((entry) => entry.action === action), action)
   }
 

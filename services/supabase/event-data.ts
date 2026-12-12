@@ -4,7 +4,7 @@ import { serverClient } from './server'
 
 type Database = Awaited<ReturnType<typeof serverClient>>
 
-export async function eventState(db: Database, actor: User, scanner = false, includeArchivedAttendance = false): Promise<EventState> {
+export async function eventState(db: Database, actor: User, scanner = false, includeArchivedAttendance = false, memberPortal = false): Promise<EventState> {
   async function all<T>(table: string, column = 'id', scope?: [string, string]) {
     const records: T[] = []
     const size = 500
@@ -28,13 +28,14 @@ export async function eventState(db: Database, actor: User, scanner = false, inc
     if (admissionsError) throw new Error('Unable to load recent admissions.')
     return { ...state, recentAdmissions: data ?? [] }
   }
-  const admin = actor.role === 'administrator'
+  const owner = memberPortal ? actor.memberId : undefined
+  const admin = !memberPortal && actor.role === 'administrator'
   const registration = actor.role === 'registration_officer'
   const slotsRequest = Promise.resolve(db.rpc('member_slot_counts'))
   const [members, guests, invitations, checkIns, profiles, adjustments, auditLogs] = await Promise.all([
-    all<{ id: string; reference: string; title: string; first_name: string; last_name: string; phone: string; email: string | null; allocation: number; active: boolean; created_at: string; registered_by: string | null }>('members', 'created_at', ['event_id', event.id]),
-    registration ? [] : all<{ id: string; member_id: string; title: string; full_name: string; phone: string | null; email: string | null; created_at: string }>('guests', 'created_at'),
-    all<{ id: string; reference: string; token: string; guest_id: string | null; member_id: string; status: EventState['invitations'][number]['status']; created_at: string }>('invitations', 'created_at'),
+    all<{ id: string; reference: string; title: string; first_name: string; last_name: string; phone: string; email: string | null; allocation: number; active: boolean; created_at: string; registered_by: string | null }>('members', 'created_at', owner ? ['id', owner] : ['event_id', event.id]),
+    registration ? [] : all<{ id: string; member_id: string; title: string; full_name: string; phone: string | null; email: string | null; created_at: string }>('guests', 'created_at', owner ? ['member_id', owner] : undefined),
+    all<{ id: string; reference: string; token: string; guest_id: string | null; member_id: string; status: EventState['invitations'][number]['status']; created_at: string }>('invitations', 'created_at', owner ? ['member_id', owner] : undefined),
     registration ? [] : all<{ id: string; invitation_id: string; checked_in_at: string; verified_by: string; reversed_at: string | null; reversed_by: string | null }>('check_ins', 'checked_in_at'),
     admin ? all<{ id: string; name: string; email: string | null; role: UserRole; member_id: string | null; active: boolean; must_change_password: boolean }>('profiles') : [],
     admin ? all<{ id: string; member_id: string | null; previous_allocation: number; new_allocation: number; reason: string; actor_id: string; created_at: string }>('allocation_adjustments', 'created_at') : [],
